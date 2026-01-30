@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "561500292698",
+    "project_id": "edusmart-9f269",
+    "storage_bucket": "edusmart-9f269.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:561500292698:android:9787b98202b14e97503a63",
+        "android_client_info": {
+          "package_name": "com.example.edusmart"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDx8oc_T17PlSu7QD8EZGeqUJ6qCYBbyW0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,46 @@
+name: edusmart
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Firebase
+  firebase_core: ^4.4.0
+  firebase_auth: ^6.1.4
+  cloud_firestore: ^6.1.2
+  firebase_storage: ^13.0.6
+  firebase_analytics: ^12.1.1
+
+  # IA & NLP
+  google_generative_ai: ^0.4.7
+  speech_to_text: ^7.3.0
+  image_picker: ^1.0.4
+  http: ^1.6.0
+  openai_dart: ^0.6.2
+  
+
+  # Gestion d'état
+  flutter_bloc: ^9.1.1
+
+  # UI & Utilitaires
+  cached_network_image: ^3.3.0
+  url_launcher: ^6.1.14
+  shared_preferences: ^2.5.4
+
+  # Graphiques
+  fl_chart: ^1.1.1
+  eva_icons_flutter: ^3.1.0
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/logo.png
