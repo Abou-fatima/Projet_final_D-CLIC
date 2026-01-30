@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:edusmart/data/models/ai_response.dart';
 import 'package:edusmart/data/models/user_model.dart';
 import 'package:edusmart/data/models/quiz_question.dart';
@@ -9,27 +10,24 @@ class AIService {
   // URL de l'API OpenAI
   static const String _openAIUrl = 'https://api.openai.com/v1/chat/completions';
 
-  // Clé pour stocker dans SharedPreferences
-  static const String _prefsKey =
-      'REDACTED_OPENAI_KEY';
+  // Clé pour SharedPreferences (nom de la variable, pas la vraie clé)
+  static const String _prefsKey = 'OPENAI_API_KEY';
 
-  // Variable pour stocker la clé en mémoire
   static String? _apiKey;
 
-  // Initialiser la clé depuis les préférences partagées
+  // Initialiser la clé depuis .env ou SharedPreferences
   static Future<void> initApiKey() async {
-    final prefs = await SharedPreferences.getInstance();
-    _apiKey = prefs.getString(_prefsKey);
+    await dotenv.load();
+    _apiKey = dotenv.env[_prefsKey];
   }
 
-  // Sauvegarder la clé
+  // Sauvegarder la clé en local si besoin
   static Future<void> saveApiKey(String key) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, key);
     _apiKey = key;
   }
 
-  // Vérifier si la clé est configurée
   static Future<bool> isApiKeyConfigured() async {
     if (_apiKey == null) {
       await initApiKey();
@@ -37,10 +35,7 @@ class AIService {
     return _apiKey != null && _apiKey!.isNotEmpty;
   }
 
-  // Récupérer la clé (pour usage interne)
-  static String? getApiKey() {
-    return _apiKey;
-  }
+  static String? getApiKey() => _apiKey;
 
   Future<AIResponse> askQuestion({
     required String question,
@@ -49,17 +44,14 @@ class AIService {
     SchoolOption? schoolOption,
   }) async {
     try {
-      // Vérifier si la clé est configurée
       if (!await isApiKeyConfigured() || _apiKey == null) {
         return AIResponse(
           answer: 'Configuration requise',
-          explanation:
-              'Veuillez configurer votre clé OpenAI dans les paramètres de l\'application.',
+          explanation: 'Veuillez configurer votre clé OpenAI dans les paramètres.',
           relatedTopics: [],
         );
       }
 
-      // Construire le prompt
       final messages = [
         {
           "role": "system",
@@ -70,8 +62,6 @@ class AIService {
           "content": question,
         },
       ];
-
-      print('Envoi de la requête à OpenAI...');
 
       final response = await http.post(
         Uri.parse(_openAIUrl),
@@ -87,28 +77,19 @@ class AIService {
         }),
       );
 
-      print('Code HTTP : ${response.statusCode}');
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        final content = data['choices']?[0]['message']?['content'] ?? '';
 
-        if (data['choices'] != null &&
-            data['choices'].isNotEmpty &&
-            data['choices'][0]['message'] != null) {
-          final text = data['choices'][0]['message']['content'];
-
-          return AIResponse(
-            answer: text,
-            explanation: text,
-            relatedTopics: _extractRelatedTopics(text),
-          );
-        }
+        return AIResponse(
+          answer: content,
+          explanation: content,
+          relatedTopics: _extractRelatedTopics(content),
+        );
       }
 
-      // Gestion des erreurs HTTP
       return _handleErrorResponse(response);
     } catch (e) {
-      print('Erreur dans AIService : $e');
       return AIResponse(
         answer: 'Erreur de connexion',
         explanation: 'Veuillez vérifier votre connexion Internet et réessayer.',
@@ -123,8 +104,7 @@ class AIService {
     SchoolOption? schoolOption,
   ) {
     final levelStr = _translateLevel(level);
-    final optionStr =
-        schoolOption != null ? 'Option : ${schoolOption.name}\n' : '';
+    final optionStr = schoolOption != null ? 'Option : ${schoolOption.name}\n' : '';
 
     return """
 Tu es EduSmart, un assistant pédagogique expert.
@@ -143,29 +123,21 @@ Instructions :
   }
 
   AIResponse _handleErrorResponse(http.Response response) {
-    final statusCode = response.statusCode;
-    String errorMessage = 'Erreur inconnue';
-
-    switch (statusCode) {
+    String message;
+    switch (response.statusCode) {
       case 401:
-        errorMessage = 'Clé API invalide. Veuillez vérifier votre clé OpenAI.';
+        message = 'Clé API invalide.';
         break;
       case 429:
-        errorMessage = 'Limite de requêtes atteinte. Réessayez plus tard.';
+        message = 'Limite de requêtes atteinte.';
         break;
       case 500:
-        errorMessage =
-            'Erreur serveur OpenAI. Réessayez dans quelques instants.';
+        message = 'Erreur serveur OpenAI.';
         break;
       default:
-        errorMessage = 'Erreur ${response.statusCode} : ${response.body}';
+        message = 'Erreur ${response.statusCode} : ${response.body}';
     }
-
-    return AIResponse(
-      answer: 'Erreur technique',
-      explanation: errorMessage,
-      relatedTopics: [],
-    );
+    return AIResponse(answer: 'Erreur technique', explanation: message, relatedTopics: []);
   }
 
   String _translateLevel(SchoolLevel level) {
@@ -181,33 +153,14 @@ Instructions :
 
   List<String> _extractRelatedTopics(String answer) {
     final keywords = {
-      'mathématiques': [
-        'équation',
-        'calcul',
-        'géométrie',
-        'algèbre',
-        'théorème',
-        'fraction'
-      ],
+      'mathématiques': ['équation', 'calcul', 'géométrie', 'algèbre', 'théorème', 'fraction'],
       'physique': ['force', 'énergie', 'mouvement', 'circuit', 'onde', 'atome'],
-      'chimie': [
-        'molécule',
-        'réaction',
-        'élément',
-        'composé',
-        'tableau périodique'
-      ],
-      'français': [
-        'grammaire',
-        'conjugaison',
-        'orthographe',
-        'syntaxe',
-        'littérature'
-      ],
+      'chimie': ['molécule', 'réaction', 'élément', 'composé', 'tableau périodique'],
+      'français': ['grammaire', 'conjugaison', 'orthographe', 'syntaxe', 'littérature'],
     };
 
     final answerLower = answer.toLowerCase();
-    final List<String> topics = [];
+    final topics = <String>[];
 
     keywords.forEach((subject, words) {
       for (final word in words) {
@@ -218,9 +171,7 @@ Instructions :
       }
     });
 
-    return topics.isNotEmpty
-        ? topics.sublist(0, min(3, topics.length))
-        : ['apprentissage'];
+    return topics.isNotEmpty ? topics.sublist(0, min(3, topics.length)) : ['apprentissage'];
   }
 
   int min(int a, int b) => a < b ? a : b;
@@ -261,9 +212,7 @@ Format STRICT JSON :
       },
       body: jsonEncode({
         "model": "gpt-3.5-turbo",
-        "messages": [
-          {"role": "user", "content": prompt}
-        ],
+        "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.7,
         "max_tokens": 2000,
       }),
@@ -275,7 +224,6 @@ Format STRICT JSON :
 
     final data = jsonDecode(response.body);
     final content = data['choices'][0]['message']['content'];
-
     final List decoded = jsonDecode(content);
 
     return decoded.asMap().entries.map((entry) {
